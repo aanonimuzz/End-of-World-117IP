@@ -1,0 +1,520 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: rooms
+    description: Classroom game rooms
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /rooms:
+    post:
+      operationId: createRoom
+      tags: [rooms]
+      summary: Create a classroom room
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomInput"
+      responses:
+        "201":
+          description: Room created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+  /rooms/{roomId}/workspace:
+    get:
+      operationId: getRoomWorkspace
+      tags: [rooms]
+      summary: Get the authorized room workspace
+      parameters:
+        - in: path
+          name: roomId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Authorized room workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workspace"
+  /rooms/{roomId}/credentials:
+    post:
+      operationId: issueJoinCredentials
+      tags: [rooms]
+      summary: Issue individual student join credentials
+      parameters:
+        - in: path
+          name: roomId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CredentialInput"
+      responses:
+        "201":
+          description: One-time credentials (shown once)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CredentialBatch"
+  /rooms/join:
+    post:
+      operationId: joinRoom
+      tags: [rooms]
+      summary: Join a room with an individual credential
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinInput"
+      responses:
+        "200":
+          description: Student joined their assigned team
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workspace"
+  /rooms/{roomId}/control:
+    post:
+      operationId: controlRoom
+      tags: [rooms]
+      summary: Start, pause, reopen, or end a round
+      parameters:
+        - in: path
+          name: roomId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomControlInput"
+      responses:
+        "200":
+          description: Updated room
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Room"
+  /rooms/{roomId}/submissions:
+    post:
+      operationId: submitTeamDecision
+      tags: [rooms]
+      summary: Save or submit a shared team decision
+      parameters:
+        - in: path
+          name: roomId
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmissionInput"
+      responses:
+        "200":
+          description: Submission saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workspace"
+  /rooms/{roomId}/resolve:
+    post:
+      operationId: resolveRoomRound
+      tags: [rooms]
+      summary: Resolve all six team decisions atomically
+      parameters:
+        - in: path
+          name: roomId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Resolved room
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workspace"
+  /rooms/{roomId}/checkpoints:
+    post:
+      operationId: createRoomCheckpoint
+      tags: [rooms]
+      summary: Save a teacher checkpoint of room and submission state
+      parameters:
+        - in: path
+          name: roomId
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Checkpoint saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Checkpoint"
+  /rooms/{roomId}/checkpoints/{checkpointId}/restore:
+    post:
+      operationId: restoreRoomCheckpoint
+      tags: [rooms]
+      summary: Restore a checkpoint and its team submissions
+      parameters:
+        - in: path
+          name: roomId
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: checkpointId
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Restored room workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workspace"
+  /public/rooms/{roomCode}:
+    get:
+      operationId: getPublicRoom
+      tags: [rooms]
+      summary: Get privacy-filtered projector state
+      parameters:
+        - in: path
+          name: roomCode
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Public room state without private drafts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicRoom"
+  /reference:
+    get:
+      operationId: getReferenceCatalog
+      tags: [rooms]
+      summary: Get the bilingual game reference catalog
+      responses:
+        "200":
+          description: Rule values, official goal links, and provisional items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceCatalog"
+  /sandbox/simulate:
+    post:
+      operationId: simulateSandbox
+      tags: [sandbox]
+      summary: Run deterministic non-persistent bot testing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SandboxInput"
+      responses:
+        "200":
+          description: Deterministic sandbox result without persistence
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SandboxSimulation"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    Difficulty:
+      type: string
+      enum: [Beginner, Easy, Normal, Intermediate, Hard, Survival]
+    RoomInput:
+      type: object
+      required: [title, difficulty]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        difficulty:
+          $ref: "#/components/schemas/Difficulty"
+    Room:
+      type: object
+      required: [id, code, title, difficulty, status, currentRound, createdAt]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        title: { type: string }
+        difficulty: { $ref: "#/components/schemas/Difficulty" }
+        status: { type: string, enum: [lobby, active, paused, ended] }
+        currentRound: { type: integer, minimum: 0, maximum: 6 }
+        createdAt: { type: string, format: date-time }
+    CredentialInput:
+      type: object
+      required: [count]
+      properties:
+        count: { type: integer, minimum: 1, maximum: 11 }
+    JoinInput:
+      type: object
+      required: [roomCode, credential]
+      properties:
+        roomCode: { type: string, minLength: 4, maxLength: 12 }
+        credential: { type: string, minLength: 20, maxLength: 128 }
+    Credential:
+      type: object
+      required: [teamId, seat, credential]
+      properties:
+        teamId: { type: string }
+        seat: { type: integer, minimum: 1, maximum: 11 }
+        credential: { type: string }
+    CredentialBatch:
+      type: object
+      required: [credentials]
+      properties:
+        credentials:
+          type: array
+          items: { $ref: "#/components/schemas/Credential" }
+    RoomControlInput:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [start, pause, reopen, resolve, end]
+    SubmissionInput:
+      type: object
+      required: [phase, idempotencyKey, submitted, payload]
+      properties:
+        phase:
+          type: string
+          enum: [assistance, decision]
+        idempotencyKey: { type: string, minLength: 8, maxLength: 120 }
+        submitted: { type: boolean }
+        payload:
+          type: object
+          additionalProperties: true
+    BranchState:
+      type: object
+      required: [id, name, teamId, capacity, collapsed]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        teamId: { type: string }
+        capacity: { type: integer, minimum: 0, maximum: 10 }
+        collapsed: { type: boolean }
+    TeamState:
+      type: object
+      required: [id, name, gc, members, submitted]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        gc: { type: ["integer", "null"], minimum: 0 }
+        members: { type: integer, minimum: 0 }
+        submitted: { type: boolean }
+    ReferenceBranch:
+      type: object
+      required: [id, name, teamId, standardDecay]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        teamId: { type: string }
+        standardDecay: { type: integer, minimum: 0 }
+    GoalLink:
+      type: object
+      required: [number, name, nameZh, url]
+      properties:
+        number: { type: integer, minimum: 1, maximum: 17 }
+        name: { type: string }
+        nameZh: { type: string }
+        url: { type: string, format: uri }
+    ReferenceCatalog:
+      type: object
+      required: [branches, edges, goals, difficulties, gcCost, gdsPoints, perks, chanceCards, provisionalRules]
+      properties:
+        branches:
+          type: array
+          items: { $ref: "#/components/schemas/ReferenceBranch" }
+        edges:
+          type: array
+          items: { $ref: "#/components/schemas/GraphEdge" }
+        goals:
+          type: array
+          items: { $ref: "#/components/schemas/GoalLink" }
+        difficulties:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: { type: integer }
+        gcCost:
+          type: array
+          items: { type: integer }
+        gdsPoints:
+          type: array
+          items: { type: integer }
+        perks:
+          type: array
+          items:
+            type: object
+            required: [tier, unlockRule, cost, effect, status]
+            properties:
+              tier: { type: string }
+              unlockRule: { type: string }
+              cost: { type: string }
+              effect: { type: string }
+              status: { type: string, enum: [configured, provisional] }
+        chanceCards:
+          type: object
+          required: [expected, configured, probabilities, explanation]
+          properties:
+            expected: { type: integer }
+            configured: { type: integer }
+            probabilities:
+              type: array
+              items: { type: integer }
+            explanation: { type: string }
+        provisionalRules:
+          type: array
+          items: { type: string }
+    GraphEdge:
+      type: object
+      required: [source, target, kind]
+      properties:
+        source: { type: string }
+        target: { type: string }
+        kind: { type: string, enum: [positive, negative] }
+    Workspace:
+      type: object
+      required: [room, teams, branches, edges, isTeacher, myTeamId, mySeat, canSubmit, pendingCredentials, feed, checkpoints]
+      properties:
+        room: { $ref: "#/components/schemas/Room" }
+        teams:
+          type: array
+          items: { $ref: "#/components/schemas/TeamState" }
+        branches:
+          type: array
+          items: { $ref: "#/components/schemas/BranchState" }
+        edges:
+          type: array
+          items: { $ref: "#/components/schemas/GraphEdge" }
+        isTeacher: { type: boolean }
+        myTeamId: { type: ["string", "null"] }
+        mySeat: { type: ["integer", "null"] }
+        canSubmit: { type: boolean }
+        pendingCredentials:
+          type: array
+          items: { $ref: "#/components/schemas/Credential" }
+        feed:
+          type: array
+          items: { type: string }
+        checkpoints:
+          type: array
+          items: { $ref: "#/components/schemas/Checkpoint" }
+        privateDraft:
+          type: ["object", "null"]
+          additionalProperties: true
+    PublicRoom:
+      type: object
+      required: [room, teams, branches, edges, feed]
+      properties:
+        room: { $ref: "#/components/schemas/Room" }
+        teams:
+          type: array
+          items: { $ref: "#/components/schemas/TeamState" }
+        branches:
+          type: array
+          items: { $ref: "#/components/schemas/BranchState" }
+        edges:
+          type: array
+          items: { $ref: "#/components/schemas/GraphEdge" }
+        feed:
+          type: array
+          items: { type: string }
+    Checkpoint:
+      type: object
+      required: [id, currentRound, roomStatus, createdAt]
+      properties:
+        id: { type: integer }
+        currentRound: { type: integer, minimum: 0, maximum: 6 }
+        roomStatus: { type: string, enum: [lobby, active, paused, ended] }
+        createdAt: { type: string, format: date-time }
+    SandboxInput:
+      type: object
+      required: [difficulty, round, seed]
+      properties:
+        difficulty: { $ref: "#/components/schemas/Difficulty" }
+        round: { type: integer, minimum: 0, maximum: 6 }
+        seed: { type: string, minLength: 1, maxLength: 80 }
+    SandboxSimulation:
+      type: object
+      required: [difficulty, round, seed, teams, branches, edges, plans, feed, rawGdsPoints]
+      properties:
+        difficulty: { $ref: "#/components/schemas/Difficulty" }
+        round: { type: integer, minimum: 0, maximum: 6 }
+        seed: { type: string }
+        teams:
+          type: array
+          items: { $ref: "#/components/schemas/TeamState" }
+        branches:
+          type: array
+          items: { $ref: "#/components/schemas/BranchState" }
+        edges:
+          type: array
+          items: { $ref: "#/components/schemas/GraphEdge" }
+        plans:
+          type: array
+          items:
+            type: object
+            required: [teamId, branchId, targetCapacity, cost]
+            properties:
+              teamId: { type: string }
+              branchId: { type: string }
+              targetCapacity: { type: integer, minimum: 0, maximum: 10 }
+              cost: { type: integer, minimum: 0 }
+        feed:
+          type: array
+          items: { type: string }
+        rawGdsPoints: { type: integer, minimum: 0 }
+

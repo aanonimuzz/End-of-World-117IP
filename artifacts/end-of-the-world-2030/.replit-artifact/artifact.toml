@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "END OF THE WORLD: 2030"
+description = "A classroom multiplayer strategy simulation where six teams coordinate to protect global development goals. Teachers manage rooms and rounds while students submit team decisions and follow a shared public world state."
+version = "1.0.0"
+id = "artifacts/end-of-the-world-2030"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20896
+
+[services.development]
+run = "pnpm --filter @workspace/end-of-the-world-2030 run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/end-of-the-world-2030", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/end-of-the-world-2030/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20896"
+BASE_PATH = "/"
